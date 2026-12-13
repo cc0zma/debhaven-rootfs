@@ -96,7 +96,7 @@ jobs:
           cd out
           sha256sum -c ./*.sha256
           snap="$(cat snapshot.txt)"
-          NOTES="Debian 13 trixie arm64 minimal rootfs, built from snapshot.debian.org at ${snap}. The sources of every package are available from snapshot.debian.org at that timestamp: https://snapshot.debian.org/archive/debian/${snap}/ and https://snapshot.debian.org/archive/debian-security/${snap}/. The manifest lists each binary package with its source package and version."
+          NOTES="Debian 13 trixie arm64 minimal rootfs, built from snapshot.debian.org at ${snap}. The sources of every package are available from snapshot.debian.org at that timestamp: https://snapshot.debian.org/archive/debian/${snap}/ and https://snapshot.debian.org/archive/debian-security/${snap}/. For three years from the date of this release, Debhaven will provide, on request, the complete corresponding source of any GPL-2.0 package in the image (GPLv2 section 3(b) written offer): open an issue at https://github.com/cc0zma/debhaven-rootfs/issues. The manifest lists each binary package with its source package and version."
           gh release create "${TAG}" --repo "${REPO}" --title "${TAG}" \
             --notes "${NOTES}" \
             debhaven-rootfs-*.tar.xz debhaven-rootfs-*.tar.xz.sha256 debhaven-rootfs-*.manifest.tsv

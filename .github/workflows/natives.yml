@@ -39,6 +39,19 @@ jobs:
           natives/build-proot.sh
           natives/fetch-busybox.sh
 
+      - name: Verify 16 KB page alignment
+        run: |
+          set -euo pipefail
+          cd out
+          for f in libproot.so libproot-loader.so; do
+            aligns="$(readelf -lW "${f}" | awk '/LOAD/{print $NF}')"
+            [ -n "${aligns}" ] || { echo "no LOAD segments: ${f}" >&2; exit 1; }
+            for a in ${aligns}; do
+              [ "$(( a ))" -ge 16384 ] || { echo "${f}: LOAD alignment ${a} < 0x4000" >&2; exit 1; }
+            done
+            echo "${f}: LOAD alignment ${aligns//$'\n'/ }"
+          done
+
       - name: Verify architectures
         run: |
           set -euo pipefail

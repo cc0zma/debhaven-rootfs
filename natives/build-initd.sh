@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds initd and its systemctl client (arm64 -> libinitd.so, libsystemctl.so;
 # amd64 -> initd-amd64, systemctl-amd64) from
-# https://github.com/EdwardLab/initd (GPL-3.0) at a pinned commit, with
+# https://github.com/EdwardLab/initd (MIT; the patched binaries are distributed
+# under GPL-3.0 with the MIT notice retained) at a pinned commit, with
 # initd-trixie.patch (tools/initd/initd-trixie.patch of
 # https://github.com/DesktopECHO/trixie.apk @ cd370b88e5e581dc4fe7969d48c2a18b9b158967,
 # GPL-3.0; our fork is cc0zma/trixie.apk) and
@@ -24,6 +25,12 @@ mkdir -p "${out}/sources/initd"
 git archive --format=tar.gz -o "${out}/sources/initd/initd-${COMMIT}.tar.gz" HEAD
 cp "${here}/initd-trixie.patch" "${here}/initd-debhaven.patch" "${out}/sources/initd/"
 git apply "${here}/initd-trixie.patch" "${here}/initd-debhaven.patch"
+# The binaries statically link github.com/google/shlex and golang.org/x/sys
+# (go.mod/go.sum pin them): ship those modules, with their LICENSE files and
+# vendor/modules.txt, as the rest of the corresponding source.
+go mod vendor
+cp -r vendor "${out}/sources/initd/vendor"
+go test ./...
 
 build() { # GOARCH output cmd
     CGO_ENABLED=0 GOOS=linux GOARCH="$1" \

@@ -78,7 +78,9 @@ git archive --format=tar.gz -o "${out}/sources/proot/proot-${PROOT_COMMIT}.tar.g
 # The loader path is unused: the app sets PROOT_LOADER to libproot-loader.so.
 # CPPFLAGS/LDFLAGS go in the environment: the makefile appends to them with +=.
 export CPPFLAGS="-DARG_MAX=131072 -DVERSION=\\\"${PROOT_VERSION}\\\" -I${work}/prefix/include"
-export LDFLAGS="-L${work}/prefix/lib"
+# 16 KB pages: Android 15+ devices may map with 16 KiB alignment
+export LDFLAGS="-L${work}/prefix/lib -Wl,-z,max-page-size=16384"
+export LOADER_LDFLAGS="-Wl,-z,max-page-size=16384"
 # shortcut: upstream misses <string.h> in one file, clang >= 16 makes that an error
 export CFLAGS="-Wno-error=implicit-function-declaration"
 make -C src -j"$(nproc)" proot PROOT_UNBUNDLE_LOADER=/nonexistent
