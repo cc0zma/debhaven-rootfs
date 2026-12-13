@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds initd (arm64 -> libinitd.so, amd64 -> initd-amd64) from
+# Builds initd and its systemctl client (arm64 -> libinitd.so, libsystemctl.so;
+# amd64 -> initd-amd64, systemctl-amd64) from
 # https://github.com/EdwardLab/initd (GPL-3.0) at a pinned commit, with
 # initd-trixie.patch (from Trixie.apk @ cd370b8, GPL-3.0) and
 # initd-debhaven.patch applied. Needs git and Go >= 1.24.3.
@@ -18,9 +19,11 @@ cd "${work}/initd"
 git checkout -q "${COMMIT}"
 git apply "${here}/initd-trixie.patch" "${here}/initd-debhaven.patch"
 
-build() { # GOARCH output
+build() { # GOARCH output cmd
     CGO_ENABLED=0 GOOS=linux GOARCH="$1" \
-        go build -trimpath -ldflags "-s -w" -o "${out}/$2" ./cmd/initd
+        go build -trimpath -ldflags "-s -w" -o "${out}/$2" "./cmd/$3"
 }
-build arm64 libinitd.so
-build amd64 initd-amd64
+build arm64 libinitd.so initd
+build amd64 initd-amd64 initd
+build arm64 libsystemctl.so systemctl
+build amd64 systemctl-amd64 systemctl

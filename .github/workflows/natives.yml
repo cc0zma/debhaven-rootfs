@@ -43,17 +43,18 @@ jobs:
         run: |
           set -euo pipefail
           cd out
-          for f in libinitd.so libproot.so libproot-loader.so libbusybox.so; do
+          for f in libinitd.so libsystemctl.so libproot.so libproot-loader.so libbusybox.so; do
             file "${f}" | tee /dev/stderr | grep -q 'ARM aarch64' || { echo "not aarch64: ${f}" >&2; exit 1; }
           done
-          file initd-amd64 | grep -q 'x86-64'
-          sha256sum libinitd.so libproot.so libproot-loader.so libbusybox.so | tee SHA256SUMS
+          file initd-amd64 systemctl-amd64 | grep -c 'x86-64' | grep -qx 2
+          sha256sum libinitd.so libsystemctl.so libproot.so libproot-loader.so libbusybox.so | tee SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: natives
           path: |
             out/libinitd.so
+            out/libsystemctl.so
             out/libproot.so
             out/libproot-loader.so
             out/libbusybox.so
@@ -63,7 +64,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: initd-amd64
-          path: out/initd-amd64
+          path: |
+            out/initd-amd64
+            out/systemctl-amd64
           if-no-files-found: error
 
   release:
@@ -89,4 +92,4 @@ jobs:
           cd out
           gh release create "${TAG}" --repo "${REPO}" --title "${TAG}" \
             --notes "Native binaries, see natives/README.md for sources." \
-            libinitd.so libproot.so libproot-loader.so libbusybox.so SHA256SUMS
+            libinitd.so libsystemctl.so libproot.so libproot-loader.so libbusybox.so SHA256SUMS
