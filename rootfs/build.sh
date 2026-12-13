@@ -61,6 +61,11 @@ Suites: trixie-security
 Components: main
 Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 SRC
+# Drop build-host state (container DNS/hostname); the app writes resolv.conf at container start.
+rm -f "${root}/etc/resolv.conf"
+: > "${root}/etc/resolv.conf"
+echo debhaven > "${root}/etc/hostname"
+printf '127.0.0.1\tlocalhost\n127.0.1.1\tdebhaven\n::1\tlocalhost ip6-localhost ip6-loopback\nff02::1\tip6-allnodes\nff02::2\tip6-allrouters\n' > "${root}/etc/hosts"
 rm -rf "${root}"/var/lib/apt/lists/* "${root}"/var/cache/apt/*.bin
 
 tarball="${OUT}/debhaven-rootfs-${VERSION}.tar.xz"
