@@ -74,6 +74,8 @@ git checkout -q FETCH_HEAD
 # CPPFLAGS/LDFLAGS go in the environment: the makefile appends to them with +=.
 export CPPFLAGS="-DARG_MAX=131072 -DVERSION=\\\"${PROOT_VERSION}\\\" -I${work}/prefix/include"
 export LDFLAGS="-L${work}/prefix/lib"
+# shortcut: upstream misses <string.h> in one file, clang >= 16 makes that an error
+export CFLAGS="-Wno-error=implicit-function-declaration"
 make -C src -j"$(nproc)" proot PROOT_UNBUNDLE_LOADER=/nonexistent
 "${STRIP}" -o "${out}/libproot.so" src/proot
 "${STRIP}" -o "${out}/libproot-loader.so" src/loader/loader
