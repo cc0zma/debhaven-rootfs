@@ -61,7 +61,8 @@ EOF
     --cross-compile --cross-answers=cross-answers.txt
 make -j"$(nproc)"
 mkdir -p "${work}/prefix/lib" "${work}/prefix/include"
-(cd bin/default && "${AR}" rcu "${work}/prefix/lib/libtalloc.a" talloc*.o)
+# talloc.o needs the rep_* helpers from lib/replace
+(cd bin/default && find . -name "*.o" ! -name "*testsuite*" ! -path "./testsuite*" -print0 | xargs -0 "${AR}" rcu "${work}/prefix/lib/libtalloc.a")
 cp talloc.h "${work}/prefix/include/"
 
 # --- proot
