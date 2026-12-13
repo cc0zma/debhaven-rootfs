@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extracts /bin/busybox (GPL-2.0-only) from Debian trixie's busybox-static
+# extracts /usr/bin/busybox (GPL-2.0-only) from Debian trixie's busybox-static
 # arm64 .deb into $OUT/libbusybox.so. Source: Debian source package busybox.
 set -euo pipefail
 
@@ -14,4 +14,4 @@ trap 'rm -rf "${work}"' EXIT
 curl -fsSL --retry 3 -o "${work}/${DEB}" "${URL}"
 echo "${SHA256}  ${work}/${DEB}" | sha256sum -c -
 dpkg-deb -x "${work}/${DEB}" "${work}/x"
-install -m 755 "${work}/x/bin/busybox" "${out}/libbusybox.so"
+install -m 755 "${work}/x/usr/bin/busybox" "${out}/libbusybox.so"
