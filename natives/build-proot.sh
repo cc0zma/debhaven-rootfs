@@ -71,9 +71,9 @@ cd proot
 git fetch -q --depth 1 "${PROOT_REPO}" "${PROOT_COMMIT}"
 git checkout -q FETCH_HEAD
 # The loader path is unused: the app sets PROOT_LOADER to libproot-loader.so.
-make -C src -j"$(nproc)" proot \
-    PROOT_UNBUNDLE_LOADER=/nonexistent \
-    CPPFLAGS="-DARG_MAX=131072 -DVERSION=\\\"${PROOT_VERSION}\\\" -I${work}/prefix/include" \
-    LDFLAGS="-L${work}/prefix/lib"
+# CPPFLAGS/LDFLAGS go in the environment: the makefile appends to them with +=.
+export CPPFLAGS="-DARG_MAX=131072 -DVERSION=\\\"${PROOT_VERSION}\\\" -I${work}/prefix/include"
+export LDFLAGS="-L${work}/prefix/lib"
+make -C src -j"$(nproc)" proot PROOT_UNBUNDLE_LOADER=/nonexistent
 "${STRIP}" -o "${out}/libproot.so" src/proot
 "${STRIP}" -o "${out}/libproot-loader.so" src/loader/loader
