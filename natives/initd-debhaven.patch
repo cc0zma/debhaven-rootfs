@@ -1,0 +1,132 @@
+diff --git a/cmd/systemctl/main.go b/cmd/systemctl/main.go
+index b6df779..94080e4 100644
+--- a/cmd/systemctl/main.go
++++ b/cmd/systemctl/main.go
+@@ -373,7 +373,7 @@ func showUnit(client *ipc.Client, unit string, opts options) {
+ 	resolvedUnit, _ := resolveUnitName(client, unit)
+ 	path := unitFilePath(resolvedUnit)
+ 
+-	load, active, mainPID, description := "not-found", "inactive", "0", ""
++	load, active, mainPID, description, nRestarts := "not-found", "inactive", "0", "", "0"
+ 	// A masked unit that still runs has its state and process, as in
+ 	// systemd; one that does not is inactive.
+ 	if resp, ok := unitRequest(client, "status", resolvedUnit, true); ok {
+@@ -382,6 +382,7 @@ func showUnit(client *ipc.Client, unit string, opts options) {
+ 		active = string(status.State)
+ 		mainPID = fmt.Sprintf("%d", status.MainPID)
+ 		description = status.Description
++		nRestarts = fmt.Sprintf("%d", status.NRestarts)
+ 	}
+ 	if maskLink(resolvedUnit) != "" {
+ 		load = "masked"
+@@ -405,10 +406,10 @@ func showUnit(client *ipc.Client, unit string, opts options) {
+ 		fileState = fetchEnabledState(client, resolvedUnit)
+ 	}
+ 
+-	names := []string{"Id", "Description", "LoadState", "ActiveState", "UnitFileState", "MainPID", "CanReload", "FragmentPath", "SourcePath", "Triggers"}
++	names := []string{"Id", "Description", "LoadState", "ActiveState", "UnitFileState", "MainPID", "NRestarts", "CanReload", "FragmentPath", "SourcePath", "Triggers"}
+ 	values := map[string]string{
+ 		"Id": resolvedUnit, "Description": description, "LoadState": load,
+-		"ActiveState": active, "UnitFileState": fileState, "MainPID": mainPID,
++		"ActiveState": active, "UnitFileState": fileState, "MainPID": mainPID, "NRestarts": nRestarts,
+ 		"CanReload": canReload, "FragmentPath": path, "SourcePath": "", "Triggers": "",
+ 	}
+ 	if len(opts.properties) > 0 {
+diff --git a/internal/ipc/server.go b/internal/ipc/server.go
+index 8b97007..68017a3 100644
+--- a/internal/ipc/server.go
++++ b/internal/ipc/server.go
+@@ -28,6 +28,7 @@ type StatusData struct {
+ 	Description         string        `json:"description"`
+ 	State               service.State `json:"state"`
+ 	MainPID             int           `json:"main_pid"`
++	NRestarts           int           `json:"n_restarts"`
+ 	StartedAt           time.Time     `json:"started_at"`
+ 	FinishedAt          time.Time     `json:"finished_at"`
+ 	StartedAtMonotonic  time.Duration `json:"started_at_monotonic"`
+@@ -124,6 +125,7 @@ func dispatch(req Request, manager *supervisor.Manager) Response {
+ 			Description:         unit.Description(),
+ 			State:               snapshot.State,
+ 			MainPID:             snapshot.MainPID,
++			NRestarts:           snapshot.NRestarts,
+ 			StartedAt:           snapshot.StartedAt,
+ 			FinishedAt:          snapshot.FinishedAt,
+ 			StartedAtMonotonic:  snapshot.StartedAtMonotonic,
+diff --git a/internal/logging/logging.go b/internal/logging/logging.go
+index 9c516fb..9e9266a 100644
+--- a/internal/logging/logging.go
++++ b/internal/logging/logging.go
+@@ -18,6 +18,7 @@ const (
+ 
+ type Entry struct {
+ 	Timestamp time.Duration
++	Wall      time.Time
+ 	Unit      string
+ 	PID       int
+ 	Level     Level
+@@ -43,6 +44,9 @@ func (b *Buffer) Add(entry Entry) {
+ 	if b.max <= 0 {
+ 		return
+ 	}
++	if entry.Wall.IsZero() {
++		entry.Wall = time.Now()
++	}
+ 	if len(b.entries) >= b.max {
+ 		copy(b.entries, b.entries[1:])
+ 		b.entries = b.entries[:b.max-1]
+@@ -78,6 +82,7 @@ func (l *LineLogger) Write(p []byte) (int, error) {
+ 		}
+ 		entry := Entry{
+ 			Timestamp: MonotonicNow(),
++			Wall:      time.Now(),
+ 			Unit:      l.Unit,
+ 			PID:       l.PID,
+ 			Level:     l.Level,
+@@ -93,5 +98,5 @@ func (l *LineLogger) Write(p []byte) (int, error) {
+ }
+ 
+ func FormatEntry(entry Entry) string {
+-	return fmt.Sprintf("[%s] %s[%d]: %s", formatMonotonic(entry.Timestamp), entry.Unit, entry.PID, entry.Message)
++	return fmt.Sprintf("[%s] %s[%d]: %s", formatWall(entry.Wall), entry.Unit, entry.PID, entry.Message)
+ }
+diff --git a/internal/logging/monotonic.go b/internal/logging/monotonic.go
+index 460a4bc..385a9d7 100644
+--- a/internal/logging/monotonic.go
++++ b/internal/logging/monotonic.go
+@@ -21,10 +21,15 @@ func KernelPrintf(output io.Writer, unit string, pid int, format string, args ..
+ 		return
+ 	}
+ 	message := fmt.Sprintf(format, args...)
+-	_, _ = fmt.Fprintf(output, "[%s] %s[%d]: %s\n", formatMonotonic(MonotonicNow()), unit, pid, message)
++	_, _ = fmt.Fprintf(output, "[%s] %s[%d]: %s\n", formatWall(time.Now()), unit, pid, message)
+ }
+ 
+ func formatMonotonic(value time.Duration) string {
+ 	seconds := float64(value) / float64(time.Second)
+ 	return fmt.Sprintf("%12.6f", seconds)
+ }
++
++// formatWall is the local wall-clock time as ISO-8601 with offset.
++func formatWall(t time.Time) string {
++	return t.Format("2006-01-02T15:04:05-07:00")
++}
+diff --git a/internal/service/service.go b/internal/service/service.go
+index 8f89839..39f506f 100644
+--- a/internal/service/service.go
++++ b/internal/service/service.go
+@@ -39,6 +39,7 @@ const (
+ type Runtime struct {
+ 	State               State
+ 	MainPID             int
++	NRestarts           int
+ 	ExitCode            int
+ 	LastError           string
+ 	StartedAt           time.Time
+@@ -1177,6 +1178,7 @@ func (u *Unit) RecordRestart(now time.Time, interval time.Duration) int {
+ 		}
+ 	}
+ 	u.restartHistory = append(pruned, now)
++	u.Runtime.NRestarts++
+ 	return len(u.restartHistory)
+ }
+ 

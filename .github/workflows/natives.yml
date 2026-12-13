@@ -1,0 +1,92 @@
+name: natives
+
+on:
+  push:
+    tags: ["natives-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: "27.2.12479018"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.24.3"
+          cache: false
+
+      - name: Install pinned NDK
+        run: |
+          set -euo pipefail
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;${NDK_VERSION}" >/dev/null
+          echo "ANDROID_NDK_ROOT=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          export OUT="${PWD}/out"
+          natives/build-initd.sh
+          natives/build-proot.sh
+          natives/fetch-busybox.sh
+
+      - name: Verify architectures
+        run: |
+          set -euo pipefail
+          cd out
+          for f in libinitd.so libproot.so libproot-loader.so libbusybox.so; do
+            file "${f}" | tee /dev/stderr | grep -q 'ARM aarch64' || { echo "not aarch64: ${f}" >&2; exit 1; }
+          done
+          file initd-amd64 | grep -q 'x86-64'
+          sha256sum libinitd.so libproot.so libproot-loader.so libbusybox.so | tee SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: natives
+          path: |
+            out/libinitd.so
+            out/libproot.so
+            out/libproot-loader.so
+            out/libbusybox.so
+            out/SHA256SUMS
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: initd-amd64
+          path: out/initd-amd64
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/natives-')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: natives
+          path: out
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd out
+          gh release create "${TAG}" --repo "${REPO}" --title "${TAG}" \
+            --notes "Native binaries, see natives/README.md for sources." \
+            libinitd.so libproot.so libproot-loader.so libbusybox.so SHA256SUMS
