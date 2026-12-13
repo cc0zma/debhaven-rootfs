@@ -65,12 +65,16 @@ mkdir -p "${work}/prefix/lib" "${work}/prefix/include"
 (cd bin/default && find . -name "*.o" ! -name "*testsuite*" ! -path "./testsuite*" -print0 | xargs -0 "${AR}" rcu "${work}/prefix/lib/libtalloc.a")
 cp talloc.h "${work}/prefix/include/"
 
+mkdir -p "${out}/sources/proot"
+cp "${work}/talloc.tgz" "${out}/sources/proot/talloc-${TALLOC_VERSION}.tar.gz"
+
 # --- proot
 cd "${work}"
 git init -q proot
 cd proot
 git fetch -q --depth 1 "${PROOT_REPO}" "${PROOT_COMMIT}"
 git checkout -q FETCH_HEAD
+git archive --format=tar.gz -o "${out}/sources/proot/proot-${PROOT_COMMIT}.tar.gz" HEAD
 # The loader path is unused: the app sets PROOT_LOADER to libproot-loader.so.
 # CPPFLAGS/LDFLAGS go in the environment: the makefile appends to them with +=.
 export CPPFLAGS="-DARG_MAX=131072 -DVERSION=\\\"${PROOT_VERSION}\\\" -I${work}/prefix/include"

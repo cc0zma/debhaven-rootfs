@@ -47,7 +47,8 @@ jobs:
             file "${f}" | tee /dev/stderr | grep -q 'ARM aarch64' || { echo "not aarch64: ${f}" >&2; exit 1; }
           done
           file initd-amd64 systemctl-amd64 | grep -c 'x86-64' | grep -qx 2
-          sha256sum libinitd.so libsystemctl.so libproot.so libproot-loader.so libbusybox.so | tee SHA256SUMS
+          tar -C . -cJf debhaven-natives-sources.tar.xz sources
+          sha256sum libinitd.so libsystemctl.so libproot.so libproot-loader.so libbusybox.so debhaven-natives-sources.tar.xz | tee SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -58,6 +59,7 @@ jobs:
             out/libproot.so
             out/libproot-loader.so
             out/libbusybox.so
+            out/debhaven-natives-sources.tar.xz
             out/SHA256SUMS
           if-no-files-found: error
 
@@ -70,7 +72,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/natives-')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/natives-')
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -90,6 +92,8 @@ jobs:
         run: |
           set -euo pipefail
           cd out
+          sha256sum -c SHA256SUMS
           gh release create "${TAG}" --repo "${REPO}" --title "${TAG}" \
-            --notes "Native binaries, see natives/README.md for sources." \
-            libinitd.so libsystemctl.so libproot.so libproot-loader.so libbusybox.so SHA256SUMS
+            --notes "Native binaries plus debhaven-natives-sources.tar.xz, the corresponding source and licence texts (GPL/LGPL) for every binary. See natives/README.md." \
+            libinitd.so \
+            libsystemctl.so libproot.so libproot-loader.so libbusybox.so debhaven-natives-sources.tar.xz SHA256SUMS
