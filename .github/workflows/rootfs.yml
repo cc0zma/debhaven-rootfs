@@ -46,6 +46,11 @@ jobs:
           sudo tar --numeric-owner --xattrs -xpf ./debhaven-rootfs-*.tar.xz -C "${work}"
           test ! -s "${work}/etc/resolv.conf"
           test "$(cat "${work}/etc/hostname")" = debhaven
+          test ! -s "${work}/etc/machine-id"
+          if ls "${work}"/etc/ssh/ssh_host_* 2>/dev/null; then echo "host keys leaked into image" >&2; exit 1; fi
+          for c in sshd sudo cron curl git python3 journalctl avahi-daemon; do
+            sudo chroot "${work}" /usr/bin/env PATH=/usr/sbin:/usr/bin sh -c "command -v ${c}"
+          done
           if sudo grep -rIEl 'cloudapp|168\.63\.129\.16' "${work}/etc"; then echo "build-host DNS leaked into image" >&2; exit 1; fi
           sudo chroot "${work}" /usr/bin/apt-get --version | head -1
           for g in aid_inet aid_net_raw aid_net_admin; do
@@ -96,7 +101,7 @@ jobs:
           cd out
           sha256sum -c ./*.sha256
           snap="$(cat snapshot.txt)"
-          NOTES="Debian 13 trixie arm64 minimal rootfs, built from snapshot.debian.org at ${snap}. The sources of every package are available from snapshot.debian.org at that timestamp: https://snapshot.debian.org/archive/debian/${snap}/ and https://snapshot.debian.org/archive/debian-security/${snap}/. For three years from the date of this release, Debhaven will provide, on request, the complete corresponding source of any GPL-2.0 package in the image (GPLv2 section 3(b) written offer): open an issue at https://github.com/cc0zma/debhaven-rootfs/issues. The manifest lists each binary package with its source package and version."
+          NOTES="Debian 13 trixie arm64 base server rootfs, built from snapshot.debian.org at ${snap}. The sources of every package are available from snapshot.debian.org at that timestamp: https://snapshot.debian.org/archive/debian/${snap}/ and https://snapshot.debian.org/archive/debian-security/${snap}/. For three years from the date of this release, Debhaven will provide, on request, the complete corresponding source of any GPL-2.0 package in the image (GPLv2 section 3(b) written offer): open an issue at https://github.com/cc0zma/debhaven-rootfs/issues. The manifest lists each binary package with its source package and version."
           gh release create "${TAG}" --repo "${REPO}" --title "${TAG}" \
             --notes "${NOTES}" \
             debhaven-rootfs-*.tar.xz debhaven-rootfs-*.tar.xz.sha256 debhaven-rootfs-*.manifest.tsv

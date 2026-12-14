@@ -3,7 +3,7 @@
 # Run as root on an arm64 Debian trixie host/container. Output: $OUT/debhaven-rootfs-<version>.tar.xz (+ .sha256, manifest).
 set -euo pipefail
 
-SNAPSHOT="20261212T143806Z"   # bump to rebuild; tag rootfs-trixie-YYYYMMDD must match its date
+SNAPSHOT="20261214T000000Z"   # bump to rebuild; tag rootfs-trixie-YYYYMMDD must match its date
 VERSION="trixie-${SNAPSHOT%%T*}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(realpath -m "${OUT:-${HERE}/../out}")"
@@ -28,7 +28,7 @@ D="http://snapshot.debian.org/archive/debian/${SNAPSHOT}/"
 S="http://snapshot.debian.org/archive/debian-security/${SNAPSHOT}/"
 O="[check-valid-until=no]"
 mmdebstrap --mode=root --variant=minbase --architectures=arm64 \
-  --include=ca-certificates,iproute2,procps,systemd-standalone-sysusers,less,nano \
+  --include="$(paste -sd, - < <(sed 's/#.*//' "${HERE}/packages.txt" | tr -s ' \t' '\n' | grep .))" \
   trixie "${root}" \
   "deb ${O} ${D} trixie main" \
   "deb ${O} ${D} trixie-updates main" \
@@ -61,6 +61,13 @@ Suites: trixie-security
 Components: main
 Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
 SRC
+# mDNS name: debhaven.local, not the phone kernel's "localhost".
+sed -i 's/^#*host-name=.*/host-name=debhaven/' "${root}/etc/avahi/avahi-daemon.conf"
+
+# Never ship identities: every install makes its own host keys and machine id at first start.
+rm -f "${root}"/etc/ssh/ssh_host_* "${root}/var/lib/dbus/machine-id"
+: > "${root}/etc/machine-id"
+
 # Drop build-host state (container DNS/hostname); the app writes resolv.conf at container start.
 rm -f "${root}/etc/resolv.conf"
 : > "${root}/etc/resolv.conf"

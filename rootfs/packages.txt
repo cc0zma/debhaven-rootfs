@@ -1,0 +1,17 @@
+# The base server: what the Trixie app's image has, without the desktop, Pi-hole or a web server.
+# One or more packages per line; '#' starts a comment. Recommends are not installed.
+
+# base
+ca-certificates iproute2 procps less nano bash-completion locales adduser sudo
+
+# system services (the app's service manager runs them)
+systemd dbus cron logrotate avahi-daemon avahi-utils libnss-mdns openssh-server openssh-sftp-server
+
+# network tools
+openssh-client curl wget iputils-ping arping bind9-dnsutils bind9-host netcat-openbsd tcpdump ntpsec-ntpdig smbclient
+
+# admin and file tools
+htop btop mc lsof lshw psmisc parted git jq zip unzip xz-utils pigz file gpg openssl bc
+
+# languages and binary tools
+python3 perl binutils
